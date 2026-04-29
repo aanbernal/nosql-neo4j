@@ -67,26 +67,33 @@ Todas las rutas devuelven y aceptan `application/json`.
 - `DELETE /api/players/[name]` — elimina un jugador y sus relaciones.
 - `GET    /api/players/[name]/teammates` — compañeros directos.
 - `POST   /api/players/[name]/teammates` — body `{ "teammate": "<name>" }`.
+- `DELETE /api/players/[name]/teammates` — body `{ "teammate": "<name>" }` (rompe relación en ambos sentidos).
 - `GET    /api/players/[name]/team` — equipo y salario.
 - `POST   /api/players/[name]/team` — body `{ "team": "<name>", "salary": <number> }`.
+- `DELETE /api/players/[name]/team` — desvincula al jugador de su equipo.
 - `GET    /api/players/[name]/coach` — entrenador asignado.
 - `POST   /api/players/[name]/coach` — body `{ "coach": "<name>" }`.
+- `DELETE /api/players/[name]/coach` — desvincula al jugador de su entrenador.
 - `GET    /api/players/[name]/games` — historial de partidos.
 - `POST   /api/players/[name]/games` — body `{ opponent, minutes, points, assists, rebounds, turnovers }`.
+- `DELETE /api/players/[name]/games` — elimina todos los partidos del jugador. Acepta `?opponent=<name>` para borrar solo los disputados contra ese equipo.
 
 ### Equipos
-- `GET  /api/teams` — lista todos los equipos.
-- `POST /api/teams` — body `{ "name": "<name>" }`.
-- `GET  /api/teams/[name]/players` — plantilla con salarios.
-- `GET  /api/teams/[name]/coach` — entrenador del equipo.
-- `POST /api/teams/[name]/coach` — body `{ "coach": "<name>" }`.
-- `GET  /api/teams/[name]/top-scorer` — máximo anotador del equipo.
+- `GET    /api/teams` — lista todos los equipos.
+- `POST   /api/teams` — body `{ "name": "<name>" }`.
+- `DELETE /api/teams/[name]` — elimina un equipo y sus relaciones.
+- `GET    /api/teams/[name]/players` — plantilla con salarios.
+- `GET    /api/teams/[name]/coach` — entrenador del equipo.
+- `POST   /api/teams/[name]/coach` — body `{ "coach": "<name>" }`.
+- `DELETE /api/teams/[name]/coach` — desvincula al entrenador del equipo.
+- `GET    /api/teams/[name]/top-scorer` — máximo anotador del equipo.
 
 ### Entrenadores
-- `GET  /api/coaches` — lista todos los entrenadores.
-- `POST /api/coaches` — body `{ "name": "<name>" }`.
-- `GET  /api/coaches/[name]/players` — jugadores que dirige.
-- `GET  /api/coaches/[name]/team` — equipo que dirige.
+- `GET    /api/coaches` — lista todos los entrenadores.
+- `POST   /api/coaches` — body `{ "name": "<name>" }`.
+- `DELETE /api/coaches/[name]` — elimina un entrenador y sus relaciones.
+- `GET    /api/coaches/[name]/players` — jugadores que dirige.
+- `GET    /api/coaches/[name]/team` — equipo que dirige.
 
 ### Estadísticas
 - `GET /api/stats/top-scorers` — top 5 anotadores promedio.

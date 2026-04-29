@@ -48,3 +48,31 @@ export async function POST(
     return NextResponse.json({ error: 'Failed to link teammates' }, { status: 500 })
   }
 }
+
+export async function DELETE(
+  req: NextRequest,
+  ctx: RouteContext<'/api/players/[name]/teammates'>
+) {
+  try {
+    const { name } = await ctx.params
+    const { teammate } = await req.json() as { teammate: string }
+    if (!teammate?.trim()) {
+      return NextResponse.json({ error: 'teammate is required' }, { status: 400 })
+    }
+    const records = await runQuery<{ existed: boolean }>(
+      `OPTIONAL MATCH (a:PLAYER {name:$name})-[r1:TEAMMATES]->(b:PLAYER {name:$teammate})
+       OPTIONAL MATCH (b)-[r2:TEAMMATES]->(a)
+       WITH r1, r2, (r1 IS NOT NULL OR r2 IS NOT NULL) AS existed
+       DELETE r1, r2
+       RETURN existed`,
+      { name, teammate }
+    )
+    if (!records.length || !records[0].existed) {
+      return NextResponse.json({ error: 'Teammate relationship not found' }, { status: 404 })
+    }
+    return NextResponse.json({ ok: true })
+  } catch (err) {
+    console.error('DELETE /api/players/[name]/teammates failed', err)
+    return NextResponse.json({ error: 'Failed to unlink teammates' }, { status: 500 })
+  }
+}

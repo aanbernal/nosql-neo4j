@@ -57,3 +57,42 @@ export async function POST(
     return NextResponse.json({ error: 'Failed to add game' }, { status: 500 })
   }
 }
+
+export async function DELETE(
+  req: NextRequest,
+  ctx: RouteContext<'/api/players/[name]/games'>
+) {
+  try {
+    const { name } = await ctx.params
+    const opponent = new URL(req.url).searchParams.get('opponent')
+    if (opponent) {
+      const records = await runQuery<{ deleted: number }>(
+        `OPTIONAL MATCH (:PLAYER {name:$name})-[g:PLAYED_AGAINST]->(:TEAM {name:$opponent})
+         WITH collect(g) AS gs
+         FOREACH (x IN gs | DELETE x)
+         RETURN size(gs) AS deleted`,
+        { name, opponent }
+      )
+      const deleted = Number(records[0]?.deleted ?? 0)
+      if (!deleted) {
+        return NextResponse.json({ error: 'No games found against opponent' }, { status: 404 })
+      }
+      return NextResponse.json({ ok: true, deleted })
+    }
+    const records = await runQuery<{ deleted: number }>(
+      `OPTIONAL MATCH (:PLAYER {name:$name})-[g:PLAYED_AGAINST]->(:TEAM)
+       WITH collect(g) AS gs
+       FOREACH (x IN gs | DELETE x)
+       RETURN size(gs) AS deleted`,
+      { name }
+    )
+    const deleted = Number(records[0]?.deleted ?? 0)
+    if (!deleted) {
+      return NextResponse.json({ error: 'No games found for player' }, { status: 404 })
+    }
+    return NextResponse.json({ ok: true, deleted })
+  } catch (err) {
+    console.error('DELETE /api/players/[name]/games failed', err)
+    return NextResponse.json({ error: 'Failed to delete games' }, { status: 500 })
+  }
+}
