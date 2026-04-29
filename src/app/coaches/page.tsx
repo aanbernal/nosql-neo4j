@@ -1,38 +1,13 @@
 import Link from 'next/link'
-import { runQuery, toPlain } from '@/lib/neo4j'
+import { getCoachesWithSummary, type CoachSummary } from '@/lib/queries/coaches'
 
 export const dynamic = 'force-dynamic'
 
-interface CoachRow {
-  name: string
-  team: string | null
-  players: string[]
-}
-
-async function fetchCoaches(): Promise<CoachRow[]> {
-  const records = await runQuery<{
-    name: unknown
-    team: unknown
-    players: unknown
-  }>(
-    `MATCH (c:COACH)
-     OPTIONAL MATCH (c)-[:COACHES_FOR]->(t:TEAM)
-     OPTIONAL MATCH (c)-[:COACHES]->(p:PLAYER)
-     RETURN c.name AS name, t.name AS team, collect(DISTINCT p.name) AS players
-     ORDER BY c.name`
-  )
-  return records.map(r => ({
-    name: toPlain<string>(r.name),
-    team: r.team ? toPlain<string>(r.team) : null,
-    players: toPlain<string[]>(r.players),
-  }))
-}
-
 export default async function CoachesPage() {
-  let coaches: CoachRow[] = []
+  let coaches: CoachSummary[] = []
   let error: string | null = null
   try {
-    coaches = await fetchCoaches()
+    coaches = await getCoachesWithSummary()
   } catch (e) {
     error = e instanceof Error ? e.message : 'Failed to load coaches'
   }

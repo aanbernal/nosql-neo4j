@@ -1,53 +1,36 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { runQuery, toPlain } from '@/lib/neo4j'
-import type { Player, Coach } from '@/types/nba'
+import {
+  teamExists,
+  getTeamCoach,
+  getTeamPlayers,
+  getTeamTopScorer,
+  getTeamSalaryAggregate,
+} from '@/lib/queries/teams'
+import { getAllCoachNames } from '@/lib/queries/coaches'
 import AssignCoach from './assign-coach'
 
 export const dynamic = 'force-dynamic'
 
 async function fetchTeamDetail(name: string) {
-  const [teamRows, coachRows, playerRows, topScorerRows, salaryRows, allCoachRows] = await Promise.all([
-    runQuery<{ t: unknown }>('MATCH (t:TEAM {name:$name}) RETURN t', { name }),
-    runQuery<{ c: unknown }>(
-      'MATCH (c:COACH)-[:COACHES_FOR]->(t:TEAM {name:$name}) RETURN c',
-      { name }
-    ),
-    runQuery<{ p: unknown; salary: unknown }>(
-      `MATCH (p:PLAYER)-[r:PLAYS_FOR]->(t:TEAM {name:$name})
-       RETURN p, r.salary AS salary
-       ORDER BY r.salary DESC`,
-      { name }
-    ),
-    runQuery(
-      `MATCH (p:PLAYER)-[:PLAYS_FOR]->(t:TEAM {name:$name})
-       MATCH (p)-[g:PLAYED_AGAINST]->()
-       RETURN p.name AS player, avg(g.points) AS avgPoints
-       ORDER BY avgPoints DESC LIMIT 1`,
-      { name }
-    ),
-    runQuery(
-      `MATCH (p:PLAYER)-[r:PLAYS_FOR]->(t:TEAM {name:$name})
-       RETURN sum(r.salary) AS totalSalary, count(p) AS playerCount`,
-      { name }
-    ),
-    runQuery<{ name: unknown }>('MATCH (c:COACH) RETURN c.name AS name ORDER BY c.name'),
+  const [exists, coach, players, topScorer, salary, allCoaches] = await Promise.all([
+    teamExists(name),
+    getTeamCoach(name),
+    getTeamPlayers(name),
+    getTeamTopScorer(name),
+    getTeamSalaryAggregate(name),
+    getAllCoachNames(),
   ])
 
-  if (!teamRows.length) return null
+  if (!exists) return null
 
   return {
-    coach: coachRows[0] ? toPlain<Coach>(coachRows[0].c) : null,
-    players: playerRows.map(r => ({
-      player: toPlain<Player>(r.p),
-      salary: toPlain<number>(r.salary),
-    })),
-    topScorer: topScorerRows[0]
-      ? toPlain<{ player: string; avgPoints: number }>(topScorerRows[0])
-      : null,
-    totalSalary: toPlain<number>(salaryRows[0]?.totalSalary) ?? 0,
-    playerCount: toPlain<number>(salaryRows[0]?.playerCount) ?? 0,
-    allCoaches: allCoachRows.map(r => toPlain<string>(r.name)),
+    coach,
+    players,
+    topScorer,
+    totalSalary: salary.totalSalary,
+    playerCount: salary.playerCount,
+    allCoaches,
   }
 }
 

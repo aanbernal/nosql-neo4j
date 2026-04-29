@@ -1,60 +1,52 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { runQuery, toPlain } from '@/lib/neo4j'
-import type { Player, Team, Coach, GameLog } from '@/types/nba'
+import {
+  getPlayer,
+  getPlayerTeam,
+  getPlayerCoach,
+  getPlayerTeammates,
+  getPlayerGames,
+  getAllPlayerNames,
+} from '@/lib/queries/players'
+import { getAllTeamNames } from '@/lib/queries/teams'
+import { getAllCoachNames } from '@/lib/queries/coaches'
 import PlayerRelations from './relations'
 
 export const dynamic = 'force-dynamic'
 
 async function fetchPlayerDetail(name: string) {
   const [
-    playerRows,
-    teamRows,
-    coachRows,
-    teammateRows,
-    gameRows,
-    allPlayerRows,
-    allTeamRows,
-    allCoachRows,
+    player,
+    team,
+    coach,
+    teammates,
+    games,
+    allPlayers,
+    allTeams,
+    allCoaches,
   ] = await Promise.all([
-    runQuery<{ p: unknown }>('MATCH (p:PLAYER {name:$name}) RETURN p', { name }),
-    runQuery<{ t: unknown; salary: unknown }>(
-      `MATCH (p:PLAYER {name:$name})-[r:PLAYS_FOR]->(t:TEAM)
-       RETURN t, r.salary AS salary`,
-      { name }
-    ),
-    runQuery<{ c: unknown }>(
-      'MATCH (c:COACH)-[:COACHES]->(p:PLAYER {name:$name}) RETURN c',
-      { name }
-    ),
-    runQuery<{ t: unknown }>(
-      'MATCH (p:PLAYER {name:$name})-[:TEAMMATES]->(t:PLAYER) RETURN t',
-      { name }
-    ),
-    runQuery(
-      `MATCH (p:PLAYER {name:$name})-[g:PLAYED_AGAINST]->(opp:TEAM)
-       RETURN opp.name AS opponent, g.points AS pts, g.assists AS ast,
-              g.rebounds AS reb, g.minutes AS min, g.turnovers AS to
-       ORDER BY g.points DESC`,
-      { name }
-    ),
-    runQuery<{ name: unknown }>('MATCH (p:PLAYER) RETURN p.name AS name ORDER BY p.name'),
-    runQuery<{ name: unknown }>('MATCH (t:TEAM) RETURN t.name AS name ORDER BY t.name'),
-    runQuery<{ name: unknown }>('MATCH (c:COACH) RETURN c.name AS name ORDER BY c.name'),
+    getPlayer(name),
+    getPlayerTeam(name),
+    getPlayerCoach(name),
+    getPlayerTeammates(name),
+    getPlayerGames(name),
+    getAllPlayerNames(),
+    getAllTeamNames(),
+    getAllCoachNames(),
   ])
 
-  if (!playerRows.length) return null
+  if (!player) return null
 
   return {
-    player: toPlain<Player>(playerRows[0].p),
-    team: teamRows[0] ? toPlain<Team>(teamRows[0].t) : null,
-    salary: teamRows[0] ? toPlain<number>(teamRows[0].salary) : null,
-    coach: coachRows[0] ? toPlain<Coach>(coachRows[0].c) : null,
-    teammates: teammateRows.map(r => toPlain<Player>(r.t)),
-    games: gameRows.map(r => toPlain<GameLog>(r)),
-    allPlayers: allPlayerRows.map(r => toPlain<string>(r.name)),
-    allTeams: allTeamRows.map(r => toPlain<string>(r.name)),
-    allCoaches: allCoachRows.map(r => toPlain<string>(r.name)),
+    player,
+    team: team?.team ?? null,
+    salary: team?.salary ?? null,
+    coach,
+    teammates,
+    games,
+    allPlayers,
+    allTeams,
+    allCoaches,
   }
 }
 

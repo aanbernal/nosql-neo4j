@@ -1,33 +1,31 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
-import { useState } from 'react'
-import { linkTeamCoach } from '@/lib/api'
+import { useActionState, useState } from 'react'
+import { linkTeamCoach } from '@/app/actions'
+
+interface FormState {
+  ok: boolean
+  error: string | null
+}
+
+const initial: FormState = { ok: false, error: null }
 
 export default function AssignCoach({ team, coaches }: { team: string; coaches: string[] }) {
-  const router = useRouter()
   const [open, setOpen] = useState(false)
-  const [coach, setCoach] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    if (!coach) return
-    setError(null)
-    setSuccess(null)
-    setBusy(true)
-    try {
-      await linkTeamCoach(team, coach)
-      setSuccess('Entrenador asignado.')
-      router.refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al asignar entrenador')
-    } finally {
-      setBusy(false)
-    }
-  }
+  const [state, formAction, isPending] = useActionState<FormState, FormData>(
+    async (_prev, formData) => {
+      try {
+        const coach = String(formData.get('coach') ?? '')
+        if (!coach) return { ok: false, error: 'Selecciona un entrenador' }
+        await linkTeamCoach(team, coach)
+        return { ok: true, error: null }
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : 'Error al asignar entrenador' }
+      }
+    },
+    initial
+  )
 
   return (
     <div className="mt-3">
@@ -39,11 +37,11 @@ export default function AssignCoach({ team, coaches }: { team: string; coaches: 
         {open ? 'Cancelar' : 'Asignar entrenador'}
       </button>
       {open ? (
-        <form onSubmit={onSubmit} className="mt-3 space-y-2">
+        <form action={formAction} className="mt-3 space-y-2">
           <select
+            name="coach"
             required
-            value={coach}
-            onChange={e => setCoach(e.target.value)}
+            defaultValue=""
             className="w-full rounded-md border border-black/15 dark:border-white/15 bg-transparent px-2 py-1.5 text-sm"
           >
             <option value="">— Selecciona un entrenador —</option>
@@ -51,13 +49,13 @@ export default function AssignCoach({ team, coaches }: { team: string; coaches: 
           </select>
           <button
             type="submit"
-            disabled={busy}
+            disabled={isPending}
             className="rounded-md bg-foreground px-3 py-1.5 text-xs font-medium text-background hover:opacity-90 disabled:opacity-50"
           >
-            {busy ? 'Guardando…' : 'Guardar COACHES_FOR'}
+            {isPending ? 'Guardando…' : 'Guardar COACHES_FOR'}
           </button>
-          {error ? <div className="text-xs text-red-600 dark:text-red-400">{error}</div> : null}
-          {success ? <div className="text-xs text-green-600 dark:text-green-400">{success}</div> : null}
+          {state.error ? <div className="text-xs text-red-600 dark:text-red-400">{state.error}</div> : null}
+          {state.ok ? <div className="text-xs text-green-600 dark:text-green-400">Entrenador asignado.</div> : null}
         </form>
       ) : null}
     </div>

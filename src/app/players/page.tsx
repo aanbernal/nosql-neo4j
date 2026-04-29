@@ -1,21 +1,14 @@
 import Link from 'next/link'
-import { runQuery, toPlain } from '@/lib/neo4j'
+import { getAllPlayers } from '@/lib/queries/players'
 import type { Player } from '@/types/nba'
 
 export const dynamic = 'force-dynamic'
-
-async function fetchPlayers(): Promise<Player[]> {
-  const records = await runQuery<{ p: unknown }>(
-    'MATCH (p:PLAYER) RETURN p ORDER BY p.name'
-  )
-  return records.map(r => toPlain<Player>(r.p))
-}
 
 export default async function PlayersPage() {
   let players: Player[] = []
   let error: string | null = null
   try {
-    players = await fetchPlayers()
+    players = await getAllPlayers()
   } catch (e) {
     error = e instanceof Error ? e.message : 'Failed to load players'
   }

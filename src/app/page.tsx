@@ -1,25 +1,24 @@
 import Link from 'next/link'
-import { runQuery, toPlain } from '@/lib/neo4j'
+import { countPlayers } from '@/lib/queries/players'
+import { countTeams } from '@/lib/queries/teams'
+import { countCoaches } from '@/lib/queries/coaches'
+import { getOverallTopScorer } from '@/lib/queries/stats'
 
 export const dynamic = 'force-dynamic'
 
 async function getDashboardStats() {
-  const [playersCount, teamsCount, coachesCount, topScorer] = await Promise.all([
-    runQuery<{ c: unknown }>('MATCH (p:PLAYER) RETURN count(p) AS c'),
-    runQuery<{ c: unknown }>('MATCH (t:TEAM) RETURN count(t) AS c'),
-    runQuery<{ c: unknown }>('MATCH (c:COACH) RETURN count(c) AS c'),
-    runQuery<{ player: unknown; avgPoints: unknown }>(
-      `MATCH (p:PLAYER)-[g:PLAYED_AGAINST]->()
-       RETURN p.name AS player, avg(g.points) AS avgPoints
-       ORDER BY avgPoints DESC LIMIT 1`
-    ),
+  const [players, teams, coaches, topScorer] = await Promise.all([
+    countPlayers(),
+    countTeams(),
+    countCoaches(),
+    getOverallTopScorer(),
   ])
   return {
-    players: toPlain<number>(playersCount[0]?.c) ?? 0,
-    teams: toPlain<number>(teamsCount[0]?.c) ?? 0,
-    coaches: toPlain<number>(coachesCount[0]?.c) ?? 0,
-    topScorerName: toPlain<string>(topScorer[0]?.player) ?? '—',
-    topScorerAvg: toPlain<number>(topScorer[0]?.avgPoints) ?? 0,
+    players,
+    teams,
+    coaches,
+    topScorerName: topScorer?.player ?? '—',
+    topScorerAvg: topScorer?.avgPoints ?? 0,
   }
 }
 
