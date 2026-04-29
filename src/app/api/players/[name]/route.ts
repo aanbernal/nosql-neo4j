@@ -49,10 +49,16 @@ export async function DELETE(
 ) {
   try {
     const { name } = await ctx.params
-    await runQuery(
-      'MATCH (p:PLAYER {name:$name}) DETACH DELETE p',
+    const records = await runQuery<{ existed: boolean }>(
+      `OPTIONAL MATCH (p:PLAYER {name:$name})
+       WITH p, p IS NOT NULL AS existed
+       DETACH DELETE p
+       RETURN existed`,
       { name }
     )
+    if (!records.length || !records[0].existed) {
+      return NextResponse.json({ error: 'Player not found' }, { status: 404 })
+    }
     return NextResponse.json({ ok: true })
   } catch (err) {
     console.error('DELETE /api/players/[name] failed', err)
